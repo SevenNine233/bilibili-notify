@@ -32,6 +32,10 @@ on:
           - ghcr
           - dockerhub
         default: both
+      image_name:
+        description: "Lowercase GHCR image name under the current repository owner"
+        type: string
+        default: "bilibili-notify"
 
 concurrency:
   group: test-image
@@ -57,8 +61,13 @@ jobs:
         shell: bash
         env:
           REGISTRIES: ${{ inputs.registries }}
+          IMAGE_NAME: ${{ inputs.image_name }}
         run: |
-          ghcr_image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/bilibili-notify"
+          if [[ ! "$IMAGE_NAME" =~ ^[a-z0-9][a-z0-9._-]*$ ]]; then
+            echo "GHCR image name must be a lowercase repository path component: $IMAGE_NAME" >&2
+            exit 1
+          fi
+          ghcr_image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}"
           tags=""
           if [[ "$REGISTRIES" == "both" || "$REGISTRIES" == "dockerhub" ]]; then
             tags+="${DOCKERHUB_IMAGE}:test"$'\n'
