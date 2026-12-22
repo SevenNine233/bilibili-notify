@@ -6,20 +6,45 @@
 #   GITHUB_STEP_SUMMARY=/tmp/summary.md DOCKERHUB_IMAGE=docker.io/akokk0/bilibili-notify \
 #     bash .github/scripts/test-image/summarize-test-image.sh
 #
-# 必需 env:
-#   DOCKERHUB_IMAGE  Docker Hub 镜像 repo(GHA 里是 workflow 级 env,自动进进程环境)
+# env:
+#   DOCKERHUB_IMAGE  Docker Hub 镜像 repo;推 Docker Hub 时必填
+#   GHCR_IMAGE       GHCR 镜像 repo;推 GHCR 时必填
+#   REGISTRIES       both(默认) / ghcr / dockerhub
 #
 # `:test` 是浮动 tag,得跟 test-image.yml 里 build-push 的 `tags:` 保持一致。
 
 set -euo pipefail
 
-: "${DOCKERHUB_IMAGE:?DOCKERHUB_IMAGE env 必填(如 docker.io/akokk0/bilibili-notify)}"
 : "${GITHUB_STEP_SUMMARY:?GITHUB_STEP_SUMMARY env 必填(GHA 自动提供;本地跑请指向一个临时文件)}"
+: "${REGISTRIES:=both}"
+
+images=()
+case "$REGISTRIES" in
+	both)
+		: "${DOCKERHUB_IMAGE:?推 Docker Hub 时 DOCKERHUB_IMAGE 必填}"
+		: "${GHCR_IMAGE:?推 GHCR 时 GHCR_IMAGE 必填}"
+		images+=("$DOCKERHUB_IMAGE" "$GHCR_IMAGE")
+		;;
+	dockerhub)
+		: "${DOCKERHUB_IMAGE:?推 Docker Hub 时 DOCKERHUB_IMAGE 必填}"
+		images+=("$DOCKERHUB_IMAGE")
+		;;
+	ghcr)
+		: "${GHCR_IMAGE:?推 GHCR 时 GHCR_IMAGE 必填}"
+		images+=("$GHCR_IMAGE")
+		;;
+	*)
+		echo "Unsupported registry selection: $REGISTRIES" >&2
+		exit 1
+		;;
+esac
 
 {
 	echo "### 可以拉取测试了 🐾"
 	echo ""
 	echo '```bash'
-	echo "docker pull ${DOCKERHUB_IMAGE}:test"
+	for image in "${images[@]}"; do
+		echo "docker pull ${image}:test"
+	done
 	echo '```'
 } >>"$GITHUB_STEP_SUMMARY"
